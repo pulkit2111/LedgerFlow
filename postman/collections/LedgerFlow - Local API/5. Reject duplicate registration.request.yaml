@@ -1,0 +1,17 @@
+$kind: http-request
+url: "{{baseUrl}}/auth/register"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "email": "{{demoEmail}}",
+      "password": "OnlyForLocalDemo!42"
+    }
+scripts:
+  - type: afterResponse
+    code: pm.test("HTTP 409", function () { pm.response.to.have.status(409); });
+    language: text/javascript
+order: 5000

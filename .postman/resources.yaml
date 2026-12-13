@@ -1,0 +1,13 @@
+# Use this workspace to collaborate
+workspace:
+  id: 0958dfdc-6819-4ef8-8e0a-821e9fcfcc6e
+
+cloudResources:
+  collections:
+    ../postman/collections/LedgerFlow - Local API: bf8d1365-8a91-4dad-b9a5-eef9abc27508
+
+# All resources in the `postman/` folder are automatically registered in Local View.
+# Point to additional files outside the `postman/` folder to register them individually. Example:
+#localResources:
+#  collections:
+#    - ../tests/E2E Test Collection/

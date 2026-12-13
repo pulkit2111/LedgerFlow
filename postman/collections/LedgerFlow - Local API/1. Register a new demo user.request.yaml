@@ -1,0 +1,26 @@
+$kind: http-request
+url: "{{baseUrl}}/auth/register"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "email": "{{demoEmail}}",
+      "password": "OnlyForLocalDemo!42"
+    }
+scripts:
+  - type: beforeRequest
+    code: |-
+      pm.collectionVariables.set("demoEmail", "pulkit-" + Date.now() + "@example.org");
+      pm.collectionVariables.set("accessToken", "");
+    language: text/javascript
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 201", function () { pm.response.to.have.status(201); });
+      pm.test("Account created", function () {
+        pm.expect(pm.response.json().email).to.equal(pm.collectionVariables.get("demoEmail"));
+      });
+    language: text/javascript
+order: 1000
