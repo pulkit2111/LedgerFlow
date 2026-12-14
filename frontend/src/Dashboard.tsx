@@ -1,3 +1,4 @@
+import { Notifications } from "./Notifications";
 import { useState, useEffect, useRef, useContext } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { money, message, type Order, type Profile, type Wallet } from "./api";
@@ -175,6 +176,7 @@ export function Dashboard({ logout }: { logout: () => void }) {
           <>
             {screen === "Overview" && (
               <>
+                <Notifications open={open} />
                 <div className="hide-d">
                   <Brand />
                 </div>
