@@ -2,9 +2,12 @@
 workspace:
   id: 0958dfdc-6819-4ef8-8e0a-821e9fcfcc6e
 
+# Each entry here maps a local resource to one or more corresponding objects in Postman Cloud
+
 cloudResources:
   collections:
     ../postman/collections/LedgerFlow - Local API: bf8d1365-8a91-4dad-b9a5-eef9abc27508
+    ../postman/collections/LedgerFlow Phase 2 - Deposit and transfer: ffee7d67-2c53-446d-9d27-0a188d821efa
 
 # All resources in the `postman/` folder are automatically registered in Local View.
 # Point to additional files outside the `postman/` folder to register them individually. Example:

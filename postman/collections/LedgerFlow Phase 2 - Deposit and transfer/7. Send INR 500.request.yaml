@@ -1,0 +1,24 @@
+$kind: http-request
+url: "{{baseUrl}}/transfers"
+method: POST
+headers:
+  Authorization: Bearer {{accessToken}}
+  Content-Type: application/json
+  Idempotency-Key: "{{paymentKey}}"
+body:
+  type: text
+  content: |-
+    {
+      "amountPaise": 50000,
+      "recipientWalletId": "{{recipient}}"
+    }
+scripts:
+  - type: beforeRequest
+    code: pm.collectionVariables.set("paymentKey",pm.variables.replaceIn("{{$guid}}"));
+    language: text/javascript
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 200",()=>pm.response.to.have.status(200));
+      pm.collectionVariables.set("receipt",pm.response.json().transactionId);
+    language: text/javascript
+order: 7000

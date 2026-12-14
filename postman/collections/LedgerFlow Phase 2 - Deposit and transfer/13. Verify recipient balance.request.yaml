@@ -1,0 +1,10 @@
+$kind: http-request
+url: "{{baseUrl}}/wallets/me"
+method: GET
+headers:
+  Authorization: Bearer {{accessToken}}
+scripts:
+  - type: afterResponse
+    code: pm.test("INR 500",()=>pm.expect(pm.response.json().balancePaise).to.equal(50000));
+    language: text/javascript
+order: 13000

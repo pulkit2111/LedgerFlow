@@ -1,0 +1,17 @@
+$kind: http-request
+url: "{{baseUrl}}/wallets/me"
+method: GET
+headers:
+  Authorization: Bearer {{accessToken}}
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 200", function () { pm.response.to.have.status(200); });
+      pm.test("New INR wallet starts at zero", function () {
+        const wallet = pm.response.json();
+        pm.expect(wallet.currency).to.equal("INR");
+        pm.expect(wallet.balancePaise).to.equal(0);
+      });
+      pm.collectionVariables.set("recipient",pm.response.json().id);pm.collectionVariables.set("recipientEmail",pm.collectionVariables.get("demoEmail"));
+    language: text/javascript
+order: 3000

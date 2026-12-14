@@ -1,0 +1,26 @@
+$kind: http-request
+url: "{{baseUrl}}/auth/login"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "email": "{{demoEmail}}",
+      "password": "OnlyForLocalDemo!42"
+    }
+scripts:
+  - type: beforeRequest
+    code: pm.collectionVariables.set("accessToken", "");
+    language: text/javascript
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 200", function () { pm.response.to.have.status(200); });
+      pm.test("JWT received", function () {
+        const token = pm.response.json().accessToken;
+        pm.expect(token).to.be.a("string").and.not.empty;
+        pm.collectionVariables.set("accessToken", token);
+      });
+    language: text/javascript
+order: 2000
