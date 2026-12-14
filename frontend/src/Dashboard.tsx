@@ -1,3 +1,5 @@
+import { Risk } from "./Risk";
+import { amountWords } from "./amountWords";
 import { Notifications } from "./Notifications";
 import { useState, useEffect, useRef, useContext } from "react";
 import { useQueryClient } from "@tanstack/react-query";
@@ -240,6 +242,7 @@ export function Dashboard({ logout }: { logout: () => void }) {
                 ) : (
                   <p>Loading…</p>
                 )}
+                <Risk open={open} />
                 <button disabled={busy} className="inline" onClick={logout}>
                   Sign out
                 </button>
@@ -261,6 +264,7 @@ export function Dashboard({ logout }: { logout: () => void }) {
                     <div className="to-send">
                       <div className="eyebrow">Amount</div>
                       <div className="money">{money(order.amount)}</div>
+                      <div className="inWords">{amountWords(order.amount)}</div>
                     </div>
                     <KV name="Wallet" value={"INR •• " + w.id.slice(-4)} />
                     <KV

@@ -175,4 +175,39 @@ class PaymentTest {
         request(TRANSFER,UUID.randomUUID(),transfer(UUID.randomUUID(),1)).andExpect(status().isNotFound());
         assertThat(balance(sender)).isZero();
     }
+
+    @Test void dailyBoundaryAndReplay() throws Exception {
+        request(DEPOSIT,UUID.randomUUID(),"{\"amountPaise\":11000000}").andExpect(status().isOk());
+        request(TRANSFER,UUID.randomUUID(),transfer(recipient,10000000)).andExpect(status().isOk());
+        UUID key=UUID.randomUUID();
+        for(int i=0;i<2;i++) request(TRANSFER,key,transfer(recipient,1))
+                .andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.code").value("DAILY_TRANSFER_LIMIT"));
+        assertThat(balance(recipient)).isEqualTo(10000000);
+        api.perform(get("/api/v1/risk/me").header("Authorization",token))
+                .andExpect(jsonPath("$.usage.sentPaise").value(10000000))
+                .andExpect(jsonPath("$.flags.length()").value(2))
+                .andExpect(jsonPath("$.flags[0].check.score").value(100))
+                .andExpect(jsonPath("$.flags[1].check.score").value(40));
+        api.perform(get("/api/v1/risk/me")).andExpect(status().isUnauthorized());
+        setup();
+        api.perform(get("/api/v1/risk/me").header("Authorization",token))
+                .andExpect(jsonPath("$.flags.length()").value(0));
+    }
+
+    @Test void rollingMinuteAndRecovery() throws Exception {
+        fund();
+        for(int i=0;i<5;i++) request(TRANSFER,UUID.randomUUID(),transfer(recipient,10)).andExpect(status().isOk());
+        request(TRANSFER,UUID.randomUUID(),transfer(recipient,10))
+                .andExpect(status().isUnprocessableEntity()).andExpect(jsonPath("$.code").value("TRANSFER_FREQUENCY_LIMIT"));
+        assertThat(balance(recipient)).isEqualTo(50);
+        sql.update("UPDATE payment_attempts SET resolved_at=now()-interval '65 seconds' WHERE owner_id=?",owner);
+        request(TRANSFER,UUID.randomUUID(),transfer(recipient,10)).andExpect(status().isOk());
+    }
+
+    @Test void concurrentTransfersShareDailyAllowance() throws Exception {
+        request(DEPOSIT,UUID.randomUUID(),"{\"amountPaise\":15000000}").andExpect(status().isOk());
+        assertThat(race(2, () -> request(TRANSFER,UUID.randomUUID(),transfer(recipient,6000000))
+                .andReturn().getResponse().getStatus())).containsExactlyInAnyOrder(200,422);
+        assertThat(balance(recipient)).isEqualTo(6000000);
+    }
 }

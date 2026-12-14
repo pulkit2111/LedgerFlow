@@ -1,3 +1,4 @@
+import { amountWords } from "./amountWords";
 import { useState, useContext, type FormEvent } from "react";
 import { parseMoney, message, type Profile, type Wallet } from "./api";
 import { Http, Notice, walletPath, type Review } from "./shared";
@@ -13,6 +14,7 @@ export function PaymentForm({
   wallet: Wallet;
   review: Review;
 }) {
+  const [raw, setRaw] = useState("");
   const http = useContext(Http),
     [err, error] = useState(""),
     [busy, wait] = useState(false);
@@ -83,11 +85,17 @@ export function PaymentForm({
         <label htmlFor="amount">Amount (₹)</label>
         <input
           id="amount"
+          aria-describedby="amountWords"
+          value={raw}
+          onChange={(e) => setRaw(e.target.value)}
           inputMode="decimal"
           name="amount"
           placeholder="0.00"
           required
         />
+        <div className="inWords" id="amountWords" aria-live="polite">
+          {amountWords(parseMoney(raw))}
+        </div>
       </div>
       <Notice text={err} />
       <button

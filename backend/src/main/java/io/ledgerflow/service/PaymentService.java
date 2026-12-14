@@ -18,12 +18,14 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Service
 @Transactional(propagation = Propagation.NEVER)
 public class PaymentService {
+    private final RiskService risk;
     private final PaymentRepository payments;
     private final AttemptRepository attempts;
     private final TransactionTemplate tx;
 
     public PaymentService(PaymentRepository payments, AttemptRepository attempts,
-                          PlatformTransactionManager manager) {
+                          PlatformTransactionManager manager, RiskService risk) {
+        this.risk = risk;
         this.payments = payments;
         this.attempts = attempts;
         this.tx = new TransactionTemplate(manager);
@@ -93,6 +95,8 @@ public class PaymentService {
             decline = Reason.INSUFFICIENT_FUNDS;
         } else if (target.balance() > Long.MAX_VALUE - receipt.amountPaise()) {
             decline = Reason.BALANCE_LIMIT_EXCEEDED;
+        } else if (!deposit && !refund) {
+            decline = risk.assess(owner, receipt.transactionId(), receipt.amountPaise());
         }
 
         // The journal, wallet updates, outbox and terminal state commit together.

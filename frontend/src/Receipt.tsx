@@ -1,3 +1,4 @@
+import { amountWords } from "./amountWords";
 import { money, title, date, type Item, type Entry } from "./api";
 import { useRead, Notice, Retry, KV, tx, type Review } from "./shared";
 import { type Open } from "./Activity";
@@ -87,6 +88,7 @@ export function Receipt({
             : title(p.type) + " " + p.status.toLowerCase()}
         </h1>
         <div className="money">{money(p.amountPaise)}</div>
+        <div className="inWords">{amountWords(p.amountPaise)}</div>
         <p className="muted">
           {p.direction === "CREDIT" ? "from " : "to "}
           {p.counterpartyName}
