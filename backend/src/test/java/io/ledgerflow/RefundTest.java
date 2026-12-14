@@ -140,7 +140,7 @@ class RefundTest {
         refund(b,second,key).andExpect(status().isConflict());
     }
 
-    @Test void concurrentRefundsWithDifferentKeys() throws Exception {
+    @org.junit.jupiter.api.RepeatedTest(10) void concurrentRefundsWithDifferentKeys() throws Exception {
         String id=send();
         var gate=new CyclicBarrier(2);
         try(var pool=Executors.newFixedThreadPool(2)){

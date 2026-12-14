@@ -17,11 +17,12 @@ public class PaymentRepository {
                           UUID creditWallet, long amountPaise) {}
 
     // Both directions of a transfer acquire the same locks in the same order.
+    // Balance writes serialize while foreign-key checks can still take KEY SHARE.
     public List<LockedWallet> lock(UUID owner, UUID recipient) {
         return db.query("""
                 SELECT id, owner_id, balance_paise FROM wallets
                 WHERE owner_id = ? OR id = CAST(? AS uuid)
-                ORDER BY id FOR UPDATE
+                ORDER BY id FOR NO KEY UPDATE
                 """, (r, i) -> new LockedWallet(r.getObject(1, UUID.class),
                 r.getObject(2, UUID.class), r.getLong(3)), owner, recipient);
     }

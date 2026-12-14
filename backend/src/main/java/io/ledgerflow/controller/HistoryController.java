@@ -3,7 +3,8 @@ package io.ledgerflow.controller;
 import io.ledgerflow.dto.History.*;
 import io.ledgerflow.service.HistoryService;
 import java.time.LocalDate;
-import java.util.List;
+import io.ledgerflow.service.ReceiptEntriesService;
+import org.springframework.http.ResponseEntity;
 import java.util.UUID;
 import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
@@ -15,7 +16,10 @@ import org.springframework.web.bind.annotation.*;
 public class HistoryController {
     private final HistoryService history;
 
-    public HistoryController(HistoryService history) {
+    private final ReceiptEntriesService receipts;
+
+    public HistoryController(HistoryService history, ReceiptEntriesService receipts) {
+        this.receipts = receipts;
         this.history = history;
     }
 
@@ -41,8 +45,14 @@ public class HistoryController {
     }
 
     @GetMapping("/{id}/entries")
-    public List<Entry> entries(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
-        return history.entries(UUID.fromString(jwt.getSubject()),id);
+    public ResponseEntity<?> entries(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id) {
+        var result = receipts.read(UUID.fromString(jwt.getSubject()), id);
+        if (result.retryAfter() > 0) {
+            return ResponseEntity.status(429)
+                    .header("Retry-After", Long.toString(result.retryAfter()))
+                    .body(new ApiProblemHandler.ErrorBody(429, "RATE_LIMITED", "Too many receipt reads. Try again shortly."));
+        }
+        return ResponseEntity.ok().header("X-Cache", result.cache()).body(result.entries());
     }
 
     @GetMapping("/by-request/{key}")
