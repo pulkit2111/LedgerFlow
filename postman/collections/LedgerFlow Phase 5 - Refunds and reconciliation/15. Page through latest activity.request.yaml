@@ -1,0 +1,16 @@
+$kind: http-request
+url: "{{baseUrl}}/transactions?size=1&page=0"
+method: GET
+headers:
+  Authorization: Bearer {{sender}}
+queryParams:
+  size: "1"
+  page: "0"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 200", () => pm.response.to.have.status(200));
+      const payload = pm.response.json();
+      pm.test("Two movements", () => { pm.expect(payload.totalElements).to.equal(2);pm.expect(payload.totalPages).to.equal(2); });
+    language: text/javascript
+order: 15000

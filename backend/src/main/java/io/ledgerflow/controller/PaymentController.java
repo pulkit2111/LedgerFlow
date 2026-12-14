@@ -30,6 +30,12 @@ public class PaymentController {
         return service.deposit(UUID.fromString(jwt.getSubject()), key, body.amountPaise().longValueExact());
     }
 
+    @PostMapping("/transactions/{id}/refund")
+    public Receipt refund(@AuthenticationPrincipal Jwt jwt, @PathVariable UUID id,
+                          @RequestHeader("Idempotency-Key") UUID key) {
+        return service.refund(UUID.fromString(jwt.getSubject()), key, id);
+    }
+
     @PostMapping("/transfers")
     public Receipt transfer(@AuthenticationPrincipal Jwt jwt,
                             @RequestHeader("Idempotency-Key") UUID key,

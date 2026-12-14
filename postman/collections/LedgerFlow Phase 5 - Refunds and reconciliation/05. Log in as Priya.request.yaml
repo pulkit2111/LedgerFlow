@@ -1,0 +1,20 @@
+$kind: http-request
+url: "{{baseUrl}}/auth/login"
+method: POST
+headers:
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "email": "receiver{{run}}@example.org",
+      "password": "DemoOnly!Password4"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 200", () => pm.response.to.have.status(200));
+      const payload = pm.response.json();
+      pm.collectionVariables.set("receiver", payload.accessToken);
+    language: text/javascript
+order: 5000

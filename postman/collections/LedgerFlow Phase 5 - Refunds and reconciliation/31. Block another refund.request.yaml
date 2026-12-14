@@ -1,0 +1,17 @@
+$kind: http-request
+url: "{{baseUrl}}/transactions/{{id}}/refund"
+method: POST
+headers:
+  Authorization: Bearer {{receiver}}
+  Idempotency-Key: "{{another}}"
+scripts:
+  - type: beforeRequest
+    code: pm.collectionVariables.set("another", pm.variables.replaceIn('{{$guid}}'));
+    language: text/javascript
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 422", () => pm.response.to.have.status(422));
+      const payload = pm.response.json();
+      pm.test("Already refunded", () => { pm.expect(payload.code).to.equal("ALREADY_REFUNDED"); });
+    language: text/javascript
+order: 31000

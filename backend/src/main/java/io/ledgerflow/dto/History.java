@@ -8,7 +8,7 @@ import java.util.UUID;
 public final class History {
     private History() {}
 
-    public enum Type { DEPOSIT, TRANSFER }
+    public enum Type { DEPOSIT, TRANSFER, REFUND }
     public enum Status { PENDING, COMPLETED, FAILED }
     public enum Direction { CREDIT, DEBIT }
 
@@ -19,7 +19,7 @@ public final class History {
     public record Item(UUID transactionId, String reference, String type, String direction,
                        String senderName, String recipientName, String counterpartyName,
                        long amountPaise, String currency, String status, String failureCode,
-                       OffsetDateTime createdAt, OffsetDateTime resolvedAt) {}
+                       OffsetDateTime createdAt, OffsetDateTime resolvedAt, UUID refundOf, UUID refundedBy) {}
 
     public record Page(List<Item> content, int page, int size, long totalElements, long totalPages) {}
     public record Entry(String side, String accountRef, long amountPaise, String currency) {}

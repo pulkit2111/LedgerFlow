@@ -1,0 +1,8 @@
+$kind: collection
+name: LedgerFlow Phase 5 | Refunds and reconciliation
+description: Use Run collection in order, one iteration. Creates three local demo users. Keep generated tokens local and private. Use no environment to avoid variable collisions.
+variables:
+  baseUrl: http://127.0.0.1:8080/api/v1
+  run: ""
+  payKey: ""
+  sender: ""

@@ -1,0 +1,13 @@
+$kind: http-request
+url: "{{baseUrl}}/transactions/{{refundId}}"
+method: GET
+headers:
+  Authorization: Bearer {{sender}}
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 200", () => pm.response.to.have.status(200));
+      const payload = pm.response.json();
+      pm.test("Original transaction", () => { pm.expect(payload.refundOf).to.equal(pm.collectionVariables.get("id")); });
+    language: text/javascript
+order: 33000

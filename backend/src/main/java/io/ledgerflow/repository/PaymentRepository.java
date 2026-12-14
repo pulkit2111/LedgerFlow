@@ -26,13 +26,13 @@ public class PaymentRepository {
                 r.getObject(2, UUID.class), r.getLong(3)), owner, recipient);
     }
 
-    public void post(UUID owner, UUID key, Receipt payment) {
+    public void post(UUID owner, UUID key, Receipt payment, UUID refundOf) {
         db.update("""
                 INSERT INTO journal(id, owner_id, request_key, kind, debit_wallet,
-                                    credit_wallet, amount_paise)
-                VALUES (?, ?, ?, ?, ?, ?, ?)
+                                    credit_wallet, amount_paise, refund_of)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
                 """, payment.transactionId(), owner, key, payment.kind(), payment.debitWallet(),
-                payment.creditWallet(), payment.amountPaise());
+                payment.creditWallet(), payment.amountPaise(), refundOf);
         if (payment.debitWallet() != null) {
             adjust(payment.debitWallet(), -payment.amountPaise());
         }

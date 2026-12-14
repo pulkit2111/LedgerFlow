@@ -1,0 +1,16 @@
+$kind: http-request
+url: "{{baseUrl}}/transactions?type=REFUND&direction=CREDIT"
+method: GET
+headers:
+  Authorization: Bearer {{sender}}
+queryParams:
+  type: REFUND
+  direction: CREDIT
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 200", () => pm.response.to.have.status(200));
+      const payload = pm.response.json();
+      pm.test("One credit", () => { pm.expect(payload.totalElements).to.equal(1); });
+    language: text/javascript
+order: 34000

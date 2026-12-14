@@ -1,0 +1,21 @@
+$kind: http-request
+url: "{{baseUrl}}/wallets/me/deposits"
+method: POST
+headers:
+  Authorization: Bearer {{sender}}
+  Idempotency-Key: "{{depositKey}}"
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "amountPaise": 100000
+    }
+scripts:
+  - type: beforeRequest
+    code: pm.collectionVariables.set("depositKey", pm.variables.replaceIn('{{$guid}}'));
+    language: text/javascript
+  - type: afterResponse
+    code: pm.test("HTTP 200", () => pm.response.to.have.status(200));
+    language: text/javascript
+order: 11000

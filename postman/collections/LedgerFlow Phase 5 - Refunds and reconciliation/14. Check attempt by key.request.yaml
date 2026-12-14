@@ -1,0 +1,14 @@
+$kind: http-request
+url: "{{baseUrl}}/transactions/by-request/{{payKey}}"
+method: GET
+headers:
+  Authorization: Bearer {{sender}}
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 200", () => pm.response.to.have.status(200));
+      const payload = pm.response.json();
+      pm.collectionVariables.set("ref", payload.reference);
+      pm.test("Completed", () => { pm.expect(payload.status).to.equal("COMPLETED"); });
+    language: text/javascript
+order: 14000

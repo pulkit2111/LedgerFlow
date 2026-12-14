@@ -1,0 +1,21 @@
+$kind: http-request
+url: "{{baseUrl}}/accounts/me/profile"
+method: PUT
+headers:
+  Authorization: Bearer {{receiver}}
+  Content-Type: application/json
+body:
+  type: text
+  content: |-
+    {
+      "displayName": "Priya",
+      "handle": "priya{{run}}"
+    }
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 200", () => pm.response.to.have.status(200));
+      const payload = pm.response.json();
+      pm.test("Public name", () => { pm.expect(payload.displayName).to.equal("Priya"); });
+    language: text/javascript
+order: 6000

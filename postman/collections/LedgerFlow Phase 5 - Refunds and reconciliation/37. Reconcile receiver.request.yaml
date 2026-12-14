@@ -1,0 +1,13 @@
+$kind: http-request
+url: "{{baseUrl}}/wallets/me/reconciliation"
+method: GET
+headers:
+  Authorization: Bearer {{receiver}}
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 200", () => pm.response.to.have.status(200));
+      const payload = pm.response.json();
+      pm.test("Balanced", () => { pm.expect(payload.matched).to.equal(true);pm.expect(payload.differencePaise).to.equal(0);pm.expect(payload.storedPaise).to.equal(0); });
+    language: text/javascript
+order: 37000

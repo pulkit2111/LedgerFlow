@@ -1,0 +1,19 @@
+$kind: http-request
+url: "{{baseUrl}}/transactions?direction=DEBIT&type=TRANSFER&minAmountPaise=50000&maxAmountPaise=50000&status=COMPLETED"
+method: GET
+headers:
+  Authorization: Bearer {{sender}}
+queryParams:
+  direction: DEBIT
+  type: TRANSFER
+  minAmountPaise: "50000"
+  maxAmountPaise: "50000"
+  status: COMPLETED
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 200", () => pm.response.to.have.status(200));
+      const payload = pm.response.json();
+      pm.test("Only Priya", () => { pm.expect(payload.totalElements).to.equal(1);pm.expect(payload.content[0].counterpartyName).to.equal("Priya"); });
+    language: text/javascript
+order: 16000

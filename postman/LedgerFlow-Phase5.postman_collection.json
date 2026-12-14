@@ -1,0 +1,1132 @@
+{
+  "info": {
+    "name": "LedgerFlow Phase 5 | Refunds and reconciliation",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json",
+    "description": "Use Run collection in order, one iteration. Creates three local demo users. Keep generated tokens local and private. Use no environment to avoid variable collisions."
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:8080/api/v1"
+    }
+  ],
+  "item": [
+    {
+      "name": "01. Register Pulkit",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/auth/register",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"sender{{run}}@example.org\",\n  \"password\": \"DemoOnly!Password4\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set(\"run\", Date.now().toString());"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "02. Log in as Pulkit",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/auth/login",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"sender{{run}}@example.org\",\n  \"password\": \"DemoOnly!Password4\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const payload = pm.response.json();",
+              "pm.collectionVariables.set(\"sender\", payload.accessToken);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "03. Set Pulkit profile",
+      "request": {
+        "method": "PUT",
+        "url": "{{baseUrl}}/accounts/me/profile",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{sender}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"displayName\": \"Pulkit\",\n  \"handle\": \"pulkit{{run}}\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const payload = pm.response.json();",
+              "pm.test(\"Public name\", () => { pm.expect(payload.displayName).to.equal(\"Pulkit\"); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "04. Register Priya",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/auth/register",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"receiver{{run}}@example.org\",\n  \"password\": \"DemoOnly!Password4\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "05. Log in as Priya",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/auth/login",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"receiver{{run}}@example.org\",\n  \"password\": \"DemoOnly!Password4\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const payload = pm.response.json();",
+              "pm.collectionVariables.set(\"receiver\", payload.accessToken);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "06. Set Priya profile",
+      "request": {
+        "method": "PUT",
+        "url": "{{baseUrl}}/accounts/me/profile",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{receiver}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"displayName\": \"Priya\",\n  \"handle\": \"priya{{run}}\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const payload = pm.response.json();",
+              "pm.test(\"Public name\", () => { pm.expect(payload.displayName).to.equal(\"Priya\"); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "07. Register Aarav",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/auth/register",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"other{{run}}@example.org\",\n  \"password\": \"DemoOnly!Password4\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 201\", () => pm.response.to.have.status(201));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "08. Log in as Aarav",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/auth/login",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"other{{run}}@example.org\",\n  \"password\": \"DemoOnly!Password4\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const payload = pm.response.json();",
+              "pm.collectionVariables.set(\"other\", payload.accessToken);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "09. Inspect my public profile",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/accounts/me/profile",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{sender}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const payload = pm.response.json();",
+              "pm.test(\"No password or email\", () => { pm.expect(payload).not.to.have.property(\"email\");pm.expect(payload).not.to.have.property(\"passwordHash\"); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "10. Resolve exact handle",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/recipients/resolve?handle=priya{{run}}",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{sender}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const payload = pm.response.json();",
+              "pm.collectionVariables.set(\"wallet\", payload.walletId);",
+              "pm.test(\"Recipient\", () => { pm.expect(payload.displayName).to.equal(\"Priya\");pm.expect(payload).not.to.have.property(\"email\"); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "11. Deposit INR 1,000",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/wallets/me/deposits",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{sender}}"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "{{depositKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"amountPaise\": 100000\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set(\"depositKey\", pm.variables.replaceIn('{{$guid}}'));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "12. Send INR 500",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/transfers",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{sender}}"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "{{payKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"amountPaise\": 50000,\n  \"recipientWalletId\": \"{{wallet}}\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set(\"payKey\", pm.variables.replaceIn('{{$guid}}'));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const payload = pm.response.json();",
+              "pm.collectionVariables.set(\"id\", payload.transactionId);"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "13. Repeat request after simulated timeout",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/transfers",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{sender}}"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "{{payKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"amountPaise\": 50000,\n  \"recipientWalletId\": \"{{wallet}}\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const payload = pm.response.json();",
+              "pm.test(\"Same ID\", () => { pm.expect(payload.transactionId).to.equal(pm.collectionVariables.get(\"id\")); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "14. Check attempt by key",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/transactions/by-request/{{payKey}}",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{sender}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const payload = pm.response.json();",
+              "pm.collectionVariables.set(\"ref\", payload.reference);",
+              "pm.test(\"Completed\", () => { pm.expect(payload.status).to.equal(\"COMPLETED\"); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "15. Page through latest activity",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/transactions?size=1&page=0",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{sender}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const payload = pm.response.json();",
+              "pm.test(\"Two movements\", () => { pm.expect(payload.totalElements).to.equal(2);pm.expect(payload.totalPages).to.equal(2); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "16. Filter outgoing",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/transactions?direction=DEBIT&type=TRANSFER&minAmountPaise=50000&maxAmountPaise=50000&status=COMPLETED",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{sender}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const payload = pm.response.json();",
+              "pm.test(\"Only Priya\", () => { pm.expect(payload.totalElements).to.equal(1);pm.expect(payload.content[0].counterpartyName).to.equal(\"Priya\"); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "17. View incoming by reference",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/transactions?reference={{ref}}",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{receiver}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const payload = pm.response.json();",
+              "pm.test(\"Incoming credit\", () => { pm.expect(payload.content[0].direction).to.equal(\"CREDIT\");pm.expect(payload.content[0].counterpartyName).to.equal(\"Pulkit\"); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "18. Read receipt",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/transactions/{{id}}",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{sender}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const payload = pm.response.json();",
+              "pm.test(\"Stable reference\", () => { pm.expect(payload.reference).to.equal(pm.collectionVariables.get(\"ref\")); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "19. Show balanced entries",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/transactions/{{id}}/entries",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{receiver}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const payload = pm.response.json();",
+              "pm.test(\"Equal and opposite entries\", () => { pm.expect(payload.length).to.equal(2);pm.expect(payload.map(x=>x.side)).to.eql([\"DEBIT\",\"CREDIT\"]);pm.expect(payload[0].amountPaise).to.equal(payload[1].amountPaise); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "20. Block unrelated viewer",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/transactions/{{id}}",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{other}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "21. Block unrelated ledger lookup",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/transactions/{{id}}/entries",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{other}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "22. Decline INR 800",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/transfers",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{sender}}"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "{{declinedKey}}"
+          },
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"amountPaise\": 80000,\n  \"recipientWalletId\": \"{{wallet}}\"\n}"
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set(\"declinedKey\", pm.variables.replaceIn('{{$guid}}'));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 422\", () => pm.response.to.have.status(422));",
+              "const payload = pm.response.json();",
+              "pm.test(\"Insufficient funds\", () => { pm.expect(payload.code).to.equal(\"INSUFFICIENT_FUNDS\"); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "23. Find failed attempt",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/transactions?status=FAILED",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{sender}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const payload = pm.response.json();",
+              "pm.collectionVariables.set(\"failedId\", payload.content[0].transactionId);",
+              "pm.test(\"Decline stored\", () => { pm.expect(payload.content[0].failureCode).to.equal(\"INSUFFICIENT_FUNDS\"); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "24. No postings for decline",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/transactions/{{failedId}}/entries",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{sender}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const payload = pm.response.json();",
+              "pm.test(\"Empty ledger\", () => { pm.expect(payload).to.eql([]); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "25. Decline private to sender",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/transactions/{{failedId}}",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{receiver}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "26. Verify final sender balance",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/wallets/me",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{sender}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const payload = pm.response.json();",
+              "pm.test(\"INR 500 left\", () => { pm.expect(payload.balancePaise).to.equal(50000); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "27. Verify final recipient balance",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/wallets/me",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{receiver}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const payload = pm.response.json();",
+              "pm.test(\"INR 500 received\", () => { pm.expect(payload.balancePaise).to.equal(50000); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "28. Sender cannot pull back money",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/transactions/{{id}}/refund",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{sender}}"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "{{wrongKey}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set(\"wrongKey\", pm.variables.replaceIn('{{$guid}}'));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 404\", () => pm.response.to.have.status(404));"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "29. Recipient returns full amount",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/transactions/{{id}}/refund",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{receiver}}"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "{{returnKey}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set(\"returnKey\", pm.variables.replaceIn('{{$guid}}'));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const payload = pm.response.json();",
+              "pm.collectionVariables.set(\"refundId\", payload.transactionId);",
+              "pm.test(\"Full refund\", () => { pm.expect(payload.kind).to.equal(\"REFUND\");pm.expect(payload.amountPaise).to.equal(50000); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "30. Retry safely",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/transactions/{{id}}/refund",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{receiver}}"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "{{returnKey}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const payload = pm.response.json();",
+              "pm.test(\"Same refund\", () => { pm.expect(payload.transactionId).to.equal(pm.collectionVariables.get(\"refundId\")); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "31. Block another refund",
+      "request": {
+        "method": "POST",
+        "url": "{{baseUrl}}/transactions/{{id}}/refund",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{receiver}}"
+          },
+          {
+            "key": "Idempotency-Key",
+            "value": "{{another}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set(\"another\", pm.variables.replaceIn('{{$guid}}'));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 422\", () => pm.response.to.have.status(422));",
+              "const payload = pm.response.json();",
+              "pm.test(\"Already refunded\", () => { pm.expect(payload.code).to.equal(\"ALREADY_REFUNDED\"); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "32. Inspect original",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/transactions/{{id}}",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{sender}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const payload = pm.response.json();",
+              "pm.test(\"Linked reversal\", () => { pm.expect(payload.refundedBy).to.equal(pm.collectionVariables.get(\"refundId\")); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "33. Read the refund",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/transactions/{{refundId}}",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{sender}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const payload = pm.response.json();",
+              "pm.test(\"Original transaction\", () => { pm.expect(payload.refundOf).to.equal(pm.collectionVariables.get(\"id\")); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "34. Filter incoming refunds",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/transactions?type=REFUND&direction=CREDIT",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{sender}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const payload = pm.response.json();",
+              "pm.test(\"One credit\", () => { pm.expect(payload.totalElements).to.equal(1); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "35. Inspect reversal entries",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/transactions/{{refundId}}/entries",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{sender}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const payload = pm.response.json();",
+              "pm.test(\"Equal entries\", () => { pm.expect(payload).to.have.lengthOf(2);pm.expect(payload[0].amountPaise).to.equal(payload[1].amountPaise); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "36. Reconcile sender",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/wallets/me/reconciliation",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{sender}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const payload = pm.response.json();",
+              "pm.test(\"Balanced\", () => { pm.expect(payload.matched).to.equal(true);pm.expect(payload.differencePaise).to.equal(0);pm.expect(payload.storedPaise).to.equal(100000); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "37. Reconcile receiver",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/wallets/me/reconciliation",
+        "header": [
+          {
+            "key": "Authorization",
+            "value": "Bearer {{receiver}}"
+          }
+        ]
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(\"HTTP 200\", () => pm.response.to.have.status(200));",
+              "const payload = pm.response.json();",
+              "pm.test(\"Balanced\", () => { pm.expect(payload.matched).to.equal(true);pm.expect(payload.differencePaise).to.equal(0);pm.expect(payload.storedPaise).to.equal(0); });"
+            ]
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -21,14 +21,15 @@ public class HistoryRepository {
     private static final String SCOPE = """
              FROM payment_attempts p
              WHERE (p.owner_id=:viewer OR
-                   (p.status='COMPLETED' AND p.kind='TRANSFER'
+                   (p.status='COMPLETED' AND p.kind IN ('TRANSFER','REFUND')
                     AND p.credit_wallet=(SELECT id FROM wallets WHERE owner_id=:viewer)))
             """;
 
     private static final String COLUMNS = """
             SELECT p.id, p.reference_no, p.kind,
-                   CASE WHEN p.owner_id=:viewer AND p.kind='TRANSFER' THEN 'DEBIT' ELSE 'CREDIT' END AS direction,
-                   p.debit_name, p.credit_name, p.amount_paise, p.status, p.failure_code, p.created_at, p.resolved_at
+                   CASE WHEN p.owner_id=:viewer AND p.kind IN ('TRANSFER','REFUND') THEN 'DEBIT' ELSE 'CREDIT' END AS direction,
+                   p.debit_name, p.credit_name, p.amount_paise, p.status, p.failure_code, p.created_at, p.resolved_at,
+                   p.refund_of, (SELECT j.id FROM journal j WHERE j.refund_of=p.id) AS refunded_by
             """;
 
     public HistoryRepository(NamedParameterJdbcTemplate db) {
@@ -44,7 +45,8 @@ public class HistoryRepository {
                 "DEBIT".equals(direction) ? recipient : sender,
                 r.getLong("amount_paise"), "INR", r.getString("status"), r.getString("failure_code"),
                 india(r.getObject("created_at", OffsetDateTime.class)),
-                india(r.getObject("resolved_at", OffsetDateTime.class)));
+                india(r.getObject("resolved_at", OffsetDateTime.class)),
+                r.getObject("refund_of", UUID.class), r.getObject("refunded_by", UUID.class));
     }
 
     private OffsetDateTime india(OffsetDateTime timestamp) {
@@ -80,7 +82,7 @@ public class HistoryRepository {
         }
         if (query.direction() != null) {
             where.append(query.direction() == Direction.DEBIT
-                    ? " AND p.owner_id=:viewer AND p.kind='TRANSFER'"
+                    ? " AND p.owner_id=:viewer AND p.kind IN ('TRANSFER','REFUND')"
                     : " AND (p.owner_id<>:viewer OR p.kind='DEPOSIT')");
         }
         if (query.reference() != null) {

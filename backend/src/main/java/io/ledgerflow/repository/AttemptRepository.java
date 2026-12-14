@@ -16,7 +16,7 @@ public class AttemptRepository {
         this.db = db;
     }
 
-    public record Attempt(Receipt receipt, String status, String failure) {}
+    public record Attempt(Receipt receipt, String status, String failure, UUID refundOf) {}
 
     public void reserve(UUID owner, UUID key, UUID recipient, long amount) {
         // The source comes exclusively from the authenticated subject. Store names at request time.
@@ -44,6 +44,25 @@ public class AttemptRepository {
         }
     }
 
+    public void reserveRefund(UUID owner, UUID key, UUID original) {
+        // Only the credited wallet owner may initiate the return. No client-supplied amount or destination.
+        int inserted = db.update("""
+                INSERT INTO payment_attempts
+                    (id,owner_id,request_key,kind,debit_wallet,credit_wallet,debit_name,credit_name,amount_paise,refund_of)
+                SELECT ?,w.owner_id,?,'REFUND',j.credit_wallet,j.debit_wallet,p.credit_name,p.debit_name,j.amount_paise,j.id
+                FROM journal j JOIN wallets w ON w.id=j.credit_wallet
+                JOIN payment_attempts p ON p.journal_id=j.id
+                WHERE j.id=? AND j.kind='TRANSFER' AND w.owner_id=?
+                ON CONFLICT (owner_id,request_key) DO NOTHING
+                """, UUID.randomUUID(),key,original,owner);
+        if (inserted == 0 && !exists(owner,key)) throw ApiProblem.missing();
+    }
+
+    public boolean refunded(UUID original) {
+        return Boolean.TRUE.equals(db.queryForObject(
+                "SELECT EXISTS(SELECT 1 FROM journal WHERE refund_of=?)", Boolean.class,original));
+    }
+
     private boolean exists(UUID owner, UUID key) {
         return Boolean.TRUE.equals(db.queryForObject(
                 "SELECT EXISTS(SELECT 1 FROM payment_attempts WHERE owner_id=? AND request_key=?)",
@@ -52,11 +71,11 @@ public class AttemptRepository {
 
     public Attempt lock(UUID owner, UUID key) {
         return db.queryForObject("""
-                SELECT id,kind,debit_wallet,credit_wallet,amount_paise,status,failure_code
+                SELECT id,kind,debit_wallet,credit_wallet,amount_paise,status,failure_code,refund_of
                 FROM payment_attempts WHERE owner_id=? AND request_key=? FOR UPDATE
                 """, (r,i) -> new Attempt(new Receipt(r.getObject(1, UUID.class), r.getString(2),
                         r.getObject(3, UUID.class), r.getObject(4, UUID.class), r.getLong(5)),
-                        r.getString(6),r.getString(7)), owner, key);
+                        r.getString(6),r.getString(7),r.getObject(8,UUID.class)), owner, key);
     }
 
     public void finish(UUID id, Reason decline) {

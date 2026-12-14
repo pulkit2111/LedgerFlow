@@ -1,0 +1,14 @@
+$kind: http-request
+url: "{{baseUrl}}/transactions/{{id}}/refund"
+method: POST
+headers:
+  Authorization: Bearer {{receiver}}
+  Idempotency-Key: "{{returnKey}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 200", () => pm.response.to.have.status(200));
+      const payload = pm.response.json();
+      pm.test("Same refund", () => { pm.expect(payload.transactionId).to.equal(pm.collectionVariables.get("refundId")); });
+    language: text/javascript
+order: 30000

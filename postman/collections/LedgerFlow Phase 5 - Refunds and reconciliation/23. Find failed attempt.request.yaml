@@ -1,0 +1,16 @@
+$kind: http-request
+url: "{{baseUrl}}/transactions?status=FAILED"
+method: GET
+headers:
+  Authorization: Bearer {{sender}}
+queryParams:
+  status: FAILED
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 200", () => pm.response.to.have.status(200));
+      const payload = pm.response.json();
+      pm.collectionVariables.set("failedId", payload.content[0].transactionId);
+      pm.test("Decline stored", () => { pm.expect(payload.content[0].failureCode).to.equal("INSUFFICIENT_FUNDS"); });
+    language: text/javascript
+order: 23000

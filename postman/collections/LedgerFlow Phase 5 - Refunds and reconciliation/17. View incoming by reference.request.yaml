@@ -1,0 +1,15 @@
+$kind: http-request
+url: "{{baseUrl}}/transactions?reference={{ref}}"
+method: GET
+headers:
+  Authorization: Bearer {{receiver}}
+queryParams:
+  reference: "{{ref}}"
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 200", () => pm.response.to.have.status(200));
+      const payload = pm.response.json();
+      pm.test("Incoming credit", () => { pm.expect(payload.content[0].direction).to.equal("CREDIT");pm.expect(payload.content[0].counterpartyName).to.equal("Pulkit"); });
+    language: text/javascript
+order: 17000

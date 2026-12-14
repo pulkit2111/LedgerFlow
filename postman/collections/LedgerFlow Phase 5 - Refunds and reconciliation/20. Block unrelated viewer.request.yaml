@@ -1,0 +1,10 @@
+$kind: http-request
+url: "{{baseUrl}}/transactions/{{id}}"
+method: GET
+headers:
+  Authorization: Bearer {{other}}
+scripts:
+  - type: afterResponse
+    code: pm.test("HTTP 404", () => pm.response.to.have.status(404));
+    language: text/javascript
+order: 20000

@@ -1,0 +1,13 @@
+$kind: http-request
+url: "{{baseUrl}}/accounts/me/profile"
+method: GET
+headers:
+  Authorization: Bearer {{sender}}
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 200", () => pm.response.to.have.status(200));
+      const payload = pm.response.json();
+      pm.test("No password or email", () => { pm.expect(payload).not.to.have.property("email");pm.expect(payload).not.to.have.property("passwordHash"); });
+    language: text/javascript
+order: 9000

@@ -1,0 +1,13 @@
+$kind: http-request
+url: "{{baseUrl}}/wallets/me"
+method: GET
+headers:
+  Authorization: Bearer {{sender}}
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 200", () => pm.response.to.have.status(200));
+      const payload = pm.response.json();
+      pm.test("INR 500 left", () => { pm.expect(payload.balancePaise).to.equal(50000); });
+    language: text/javascript
+order: 26000

@@ -45,26 +45,40 @@ public class PaymentService {
 
         // Commit the request first. An interrupted posting can resume with this exact key.
         tx.executeWithoutResult(s -> attempts.reserve(owner, key, recipient, amount));
-        Result result = Objects.requireNonNull(tx.execute(s -> settle(owner, key, recipient, amount)));
+        return finish(owner,key,recipient,amount,null);
+    }
+
+    public Receipt refund(UUID owner, UUID key, UUID original) {
+        Objects.requireNonNull(original);
+        tx.executeWithoutResult(s -> attempts.reserveRefund(owner,key,original));
+        return finish(owner,key,null,0,original);
+    }
+
+    private Receipt finish(UUID owner, UUID key, UUID recipient, long amount, UUID original) {
+        Result result = Objects.requireNonNull(tx.execute(s -> settle(owner,key,recipient,amount,original)));
 
         // A business decline is durable. Throw only after that transaction has committed.
         if (result.decline() != null) throw new PaymentDeclined(result.decline());
         return result.receipt();
     }
 
-    private Result settle(UUID owner, UUID key, UUID recipient, long amount) {
+    private Result settle(UUID owner, UUID key, UUID recipient, long amount, UUID original) {
         var attempt = attempts.lock(owner, key);
         var receipt = attempt.receipt();
-        boolean deposit = recipient == null;
-        if (receipt.amountPaise() != amount || !receipt.kind().equals(deposit ? "DEPOSIT" : "TRANSFER")
-                || (!deposit && !recipient.equals(receipt.creditWallet()))) {
+        boolean refund = original != null;
+        boolean deposit = !refund && recipient == null;
+        boolean matches = refund
+                ? original.equals(attempt.refundOf()) && receipt.kind().equals("REFUND")
+                : receipt.amountPaise() == amount && receipt.kind().equals(deposit ? "DEPOSIT" : "TRANSFER")
+                    && (deposit || recipient.equals(receipt.creditWallet()));
+        if (!matches) {
             throw new ApiProblem(HttpStatus.CONFLICT, "IDEMPOTENCY_CONFLICT",
                     "This key already identifies a different payment");
         }
         if ("COMPLETED".equals(attempt.status())) return new Result(receipt, null);
         if ("FAILED".equals(attempt.status())) return new Result(null, Reason.valueOf(attempt.failure()));
 
-        var locked = payments.lock(owner, recipient);
+        var locked = payments.lock(owner, deposit ? null : receipt.creditWallet());
         var mine = locked.stream().filter(w -> w.owner().equals(owner)).findFirst().orElseThrow();
         var target = locked.stream().filter(w -> w.id().equals(receipt.creditWallet())).findFirst().orElseThrow();
         if (!mine.id().equals(deposit ? receipt.creditWallet() : receipt.debitWallet())) {
@@ -72,14 +86,17 @@ public class PaymentService {
         }
 
         Reason decline = null;
-        if (!deposit && mine.balance() < amount) {
+        // Check again under both wallet locks. Distinct keys may race on the same transfer.
+        if (refund && attempts.refunded(original)) {
+            decline = Reason.ALREADY_REFUNDED;
+        } else if (!deposit && mine.balance() < receipt.amountPaise()) {
             decline = Reason.INSUFFICIENT_FUNDS;
-        } else if (target.balance() > Long.MAX_VALUE - amount) {
+        } else if (target.balance() > Long.MAX_VALUE - receipt.amountPaise()) {
             decline = Reason.BALANCE_LIMIT_EXCEEDED;
         }
 
         // The journal, wallet updates, outbox and terminal state commit together.
-        if (decline == null) payments.post(owner, key, receipt);
+        if (decline == null) payments.post(owner, key, receipt, original);
         attempts.finish(receipt.transactionId(), decline);
         return new Result(receipt, decline);
     }

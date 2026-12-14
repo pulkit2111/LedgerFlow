@@ -1,0 +1,13 @@
+$kind: http-request
+url: "{{baseUrl}}/transactions/{{id}}/entries"
+method: GET
+headers:
+  Authorization: Bearer {{receiver}}
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 200", () => pm.response.to.have.status(200));
+      const payload = pm.response.json();
+      pm.test("Equal and opposite entries", () => { pm.expect(payload.length).to.equal(2);pm.expect(payload.map(x=>x.side)).to.eql(["DEBIT","CREDIT"]);pm.expect(payload[0].amountPaise).to.equal(payload[1].amountPaise); });
+    language: text/javascript
+order: 19000

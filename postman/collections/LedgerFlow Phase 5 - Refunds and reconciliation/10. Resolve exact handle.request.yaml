@@ -1,0 +1,16 @@
+$kind: http-request
+url: "{{baseUrl}}/recipients/resolve?handle=priya{{run}}"
+method: GET
+headers:
+  Authorization: Bearer {{sender}}
+queryParams:
+  handle: priya{{run}}
+scripts:
+  - type: afterResponse
+    code: |-
+      pm.test("HTTP 200", () => pm.response.to.have.status(200));
+      const payload = pm.response.json();
+      pm.collectionVariables.set("wallet", payload.walletId);
+      pm.test("Recipient", () => { pm.expect(payload.displayName).to.equal("Priya");pm.expect(payload).not.to.have.property("email"); });
+    language: text/javascript
+order: 10000
