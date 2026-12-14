@@ -2,8 +2,6 @@ package io.ledgerflow.controller;
 
 import io.ledgerflow.repository.PaymentRepository.Receipt;
 import io.ledgerflow.service.PaymentService;
-import io.ledgerflow.exception.PaymentDeclined;
-import org.springframework.http.HttpStatus;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
 import java.math.BigDecimal;
@@ -24,14 +22,6 @@ public class PaymentController {
     public record Deposit(@NotNull @Positive @Digits(integer=18, fraction=0) BigDecimal amountPaise) {}
     public record Transfer(@NotNull UUID recipientWalletId,
                            @NotNull @Positive @Digits(integer=18, fraction=0) BigDecimal amountPaise) {}
-
-    public record PaymentError(int status, String code, String message) {}
-
-    @ExceptionHandler(PaymentDeclined.class)
-    @ResponseStatus(HttpStatus.UNPROCESSABLE_ENTITY)
-    public PaymentError declined(PaymentDeclined failure) {
-        return new PaymentError(422, failure.code(), failure.getMessage());
-    }
 
     @PostMapping("/wallets/me/deposits")
     public Receipt deposit(@AuthenticationPrincipal Jwt jwt,

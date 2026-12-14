@@ -26,15 +26,6 @@ public class PaymentRepository {
                 r.getObject(2, UUID.class), r.getLong(3)), owner, recipient);
     }
 
-    public Optional<Receipt> previous(UUID owner, UUID key) {
-        return db.query("""
-                SELECT id, kind, debit_wallet, credit_wallet, amount_paise
-                FROM journal WHERE owner_id = ? AND request_key = ?
-                """, (r, i) -> new Receipt(r.getObject(1, UUID.class), r.getString(2),
-                r.getObject(3, UUID.class), r.getObject(4, UUID.class), r.getLong(5)),
-                owner, key).stream().findFirst();
-    }
-
     public void post(UUID owner, UUID key, Receipt payment) {
         db.update("""
                 INSERT INTO journal(id, owner_id, request_key, kind, debit_wallet,

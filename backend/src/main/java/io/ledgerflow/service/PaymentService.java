@@ -1,67 +1,86 @@
 package io.ledgerflow.service;
 
+import io.ledgerflow.exception.ApiProblem;
 import io.ledgerflow.exception.PaymentDeclined;
+import io.ledgerflow.exception.PaymentDeclined.Reason;
+import io.ledgerflow.repository.AttemptRepository;
 import io.ledgerflow.repository.PaymentRepository;
 import io.ledgerflow.repository.PaymentRepository.Receipt;
+import java.util.Objects;
 import java.util.UUID;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.PlatformTransactionManager;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
-import org.springframework.web.server.ResponseStatusException;
-import static org.springframework.http.HttpStatus.*;
+import org.springframework.transaction.support.TransactionTemplate;
 
 @Service
+@Transactional(propagation = Propagation.NEVER)
 public class PaymentService {
     private final PaymentRepository payments;
+    private final AttemptRepository attempts;
+    private final TransactionTemplate tx;
 
-    public PaymentService(PaymentRepository payments) {
+    public PaymentService(PaymentRepository payments, AttemptRepository attempts,
+                          PlatformTransactionManager manager) {
         this.payments = payments;
+        this.attempts = attempts;
+        this.tx = new TransactionTemplate(manager);
     }
 
-    @Transactional
     public Receipt deposit(UUID owner, UUID key, long amount) {
         return execute(owner, key, null, amount);
     }
 
-    @Transactional
     public Receipt transfer(UUID owner, UUID key, UUID recipient, long amount) {
-        if (recipient == null)
-            throw new ResponseStatusException(BAD_REQUEST);
+        if (recipient == null) throw ApiProblem.invalid("Recipient is required");
         return execute(owner, key, recipient, amount);
     }
 
+    private record Result(Receipt receipt, Reason decline) {}
+
     private Receipt execute(UUID owner, UUID key, UUID recipient, long amount) {
-        if (amount <= 0)
-            throw new ResponseStatusException(BAD_REQUEST);
-        var locked = payments.lock(owner, recipient);
-        var mine = locked.stream().filter(w -> w.owner().equals(owner)).findFirst()
-                .orElseThrow(() -> new ResponseStatusException(NOT_FOUND));
+        if (amount <= 0) throw ApiProblem.invalid("Amount must be positive");
+
+        // Commit the request first. An interrupted posting can resume with this exact key.
+        tx.executeWithoutResult(s -> attempts.reserve(owner, key, recipient, amount));
+        Result result = Objects.requireNonNull(tx.execute(s -> settle(owner, key, recipient, amount)));
+
+        // A business decline is durable. Throw only after that transaction has committed.
+        if (result.decline() != null) throw new PaymentDeclined(result.decline());
+        return result.receipt();
+    }
+
+    private Result settle(UUID owner, UUID key, UUID recipient, long amount) {
+        var attempt = attempts.lock(owner, key);
+        var receipt = attempt.receipt();
         boolean deposit = recipient == null;
-        UUID credit = deposit ? mine.id() : recipient;
-        String kind = deposit ? "DEPOSIT" : "TRANSFER";
+        if (receipt.amountPaise() != amount || !receipt.kind().equals(deposit ? "DEPOSIT" : "TRANSFER")
+                || (!deposit && !recipient.equals(receipt.creditWallet()))) {
+            throw new ApiProblem(HttpStatus.CONFLICT, "IDEMPOTENCY_CONFLICT",
+                    "This key already identifies a different payment");
+        }
+        if ("COMPLETED".equals(attempt.status())) return new Result(receipt, null);
+        if ("FAILED".equals(attempt.status())) return new Result(null, Reason.valueOf(attempt.failure()));
 
-        // Re-read after locking so concurrent retries see the first committed receipt.
-        var previous = payments.previous(owner, key);
-        if (previous.isPresent()) {
-            var old = previous.get();
-            if (old.amountPaise() != amount || !old.kind().equals(kind)
-                    || !old.creditWallet().equals(credit)) {
-                throw new ResponseStatusException(CONFLICT, "Key reused for another request");
-            }
-            return old;
+        var locked = payments.lock(owner, recipient);
+        var mine = locked.stream().filter(w -> w.owner().equals(owner)).findFirst().orElseThrow();
+        var target = locked.stream().filter(w -> w.id().equals(receipt.creditWallet())).findFirst().orElseThrow();
+        if (!mine.id().equals(deposit ? receipt.creditWallet() : receipt.debitWallet())) {
+            throw new IllegalStateException("Wallet ownership changed");
         }
 
-        if (mine.id().equals(recipient))
-            throw new ResponseStatusException(BAD_REQUEST);
-        var target = locked.stream().filter(w -> w.id().equals(credit)).findFirst()
-                .orElseThrow(() -> new ResponseStatusException(NOT_FOUND));
+        Reason decline = null;
         if (!deposit && mine.balance() < amount) {
-            throw new PaymentDeclined(PaymentDeclined.Reason.INSUFFICIENT_FUNDS);
+            decline = Reason.INSUFFICIENT_FUNDS;
+        } else if (target.balance() > Long.MAX_VALUE - amount) {
+            decline = Reason.BALANCE_LIMIT_EXCEEDED;
         }
-        if (target.balance() > Long.MAX_VALUE - amount) {
-            throw new PaymentDeclined(PaymentDeclined.Reason.BALANCE_LIMIT_EXCEEDED);
-        }
-        var receipt = new Receipt(UUID.randomUUID(), kind, deposit ? null : mine.id(), credit, amount);
-        payments.post(owner, key, receipt);
-        return receipt;
+
+        // The journal, wallet updates, outbox and terminal state commit together.
+        if (decline == null) payments.post(owner, key, receipt);
+        attempts.finish(receipt.transactionId(), decline);
+        return new Result(receipt, decline);
     }
 }
