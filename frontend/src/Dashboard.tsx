@@ -187,6 +187,9 @@ export function Dashboard({ logout }: { logout: () => void }) {
                   <section className="panel balance">
                     <div className="eyebrow">Available balance</div>
                     <div className="money">{money(w.balancePaise)}</div>
+                    <div className="inWords balanceWords">
+                      {amountWords(w.balancePaise)}
+                    </div>
                     <div className="actions">
                       <button
                         className="btn primary"

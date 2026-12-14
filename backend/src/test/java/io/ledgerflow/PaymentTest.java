@@ -83,6 +83,25 @@ class PaymentTest {
         request(DEPOSIT,UUID.randomUUID(),"{\"amountPaise\":100000}").andExpect(status().isOk());
     }
 
+    @Autowired io.micrometer.core.instrument.MeterRegistry meters;
+
+    double transfers(String outcome) {
+        return meters.get("ledgerflow.payments").tags("kind","TRANSFER","outcome",outcome).counter().count();
+    }
+
+    @Test void countsEachSettlementOnce() throws Exception {
+        double success=transfers("completed"), declines=transfers("declined");
+        UUID rejected=UUID.randomUUID(), paid=UUID.randomUUID();
+        for (int i=0; i<2; i++) request(TRANSFER,rejected,transfer(recipient,1))
+                .andExpect(status().isUnprocessableEntity());
+        fund();
+        for (int i=0; i<2; i++) request(TRANSFER,paid,transfer(recipient,1))
+                .andExpect(status().isOk());
+        assertThat(transfers("completed")).isEqualTo(success+1);
+        assertThat(transfers("declined")).isEqualTo(declines+1);
+        api.perform(get("/actuator/prometheus")).andExpect(status().isUnauthorized());
+    }
+
     @Test void retryTransferAndCheckBooks() throws Exception {
         fund();
         UUID key = UUID.randomUUID();
@@ -134,10 +153,12 @@ class PaymentTest {
     @Test void failedOutboxRollsBackTransfer() throws Exception {
         fund();
         UUID key = UUID.randomUUID();
+        double before=transfers("completed");
         sql.execute("alter table payment_outbox add constraint fail_event check(false) not valid");
         try {
             assertThatThrownBy(() -> request(TRANSFER,key,transfer(recipient,50000)))
                     .hasStackTraceContaining("fail_event");
+            assertThat(transfers("completed")).isEqualTo(before);
             assertThat(balance(sender)).isEqualTo(100000);
             assertThat(balance(recipient)).isZero();
             assertThat(sql.queryForObject("select count(*) from journal where request_key=?",

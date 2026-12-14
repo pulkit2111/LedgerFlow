@@ -1207,3 +1207,21 @@ button:disabled {
     margin: 0;
   }
 }
+
+.balance .money {
+  margin-bottom: 0.42rem;
+}
+.balance .balanceWords {
+  margin: 0 0 1.65rem;
+  max-width: 58ch;
+  text-wrap: pretty;
+}
+@media (max-width: 660px) {
+  .balance .balanceWords {
+    font-size: 0.93rem;
+    margin-bottom: 1.35rem;
+  }
+  .balance .actions {
+    margin-top: 0;
+  }
+}

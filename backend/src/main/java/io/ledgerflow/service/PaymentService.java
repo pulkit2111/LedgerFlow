@@ -1,5 +1,6 @@
 package io.ledgerflow.service;
 
+import io.ledgerflow.monitoring.PaymentMetrics;
 import io.ledgerflow.exception.ApiProblem;
 import io.ledgerflow.exception.PaymentDeclined;
 import io.ledgerflow.exception.PaymentDeclined.Reason;
@@ -18,13 +19,15 @@ import org.springframework.transaction.support.TransactionTemplate;
 @Service
 @Transactional(propagation = Propagation.NEVER)
 public class PaymentService {
+    private final PaymentMetrics metrics;
     private final RiskService risk;
     private final PaymentRepository payments;
     private final AttemptRepository attempts;
     private final TransactionTemplate tx;
 
     public PaymentService(PaymentRepository payments, AttemptRepository attempts,
-                          PlatformTransactionManager manager, RiskService risk) {
+                          PlatformTransactionManager manager, RiskService risk, PaymentMetrics metrics) {
+        this.metrics = metrics;
         this.risk = risk;
         this.payments = payments;
         this.attempts = attempts;
@@ -102,6 +105,7 @@ public class PaymentService {
         // The journal, wallet updates, outbox and terminal state commit together.
         if (decline == null) payments.post(owner, key, receipt, original);
         attempts.finish(receipt.transactionId(), decline);
+        metrics.onSettlement(receipt.kind(), decline == null);
         return new Result(receipt, decline);
     }
 }

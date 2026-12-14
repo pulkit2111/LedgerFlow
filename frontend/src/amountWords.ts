@@ -45,5 +45,5 @@ export function amountWords(paise: number): string {
   if (r || !p) parts.push(words(r) + (r === 1 ? " rupee" : " rupees"));
   if (p) parts.push(words(p) + (p === 1 ? " paisa" : " paise"));
   const text = parts.join(" and ") + " only";
-  return text[0].toUpperCase() + text.slice(1);
+  return text.replace(/\b[a-z]/g, (letter) => letter.toUpperCase());
 }
