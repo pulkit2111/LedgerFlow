@@ -40,7 +40,7 @@ export function Login({
       <section className="intro">
         <Brand />
         <div className="introtext">
-          <p className="eyebrow">INR · Practice account</p>
+          <p className="eyebrow">INR</p>
           <h1>
             Every transfer.
             <br />

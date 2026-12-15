@@ -68,7 +68,7 @@ export function PaymentForm({
     >
       {quick && <h2>Quick transfer</h2>}
       {deposit ? (
-        <p className="muted">Practice mode · Simulated INR only</p>
+        <p className="muted">Simulated INR only</p>
       ) : (
         <div className="field">
           <label htmlFor="handle">Recipient</label>

@@ -143,8 +143,6 @@ export function Dashboard({ logout }: { logout: () => void }) {
         </button>
         <nav>{nav()}</nav>
         <small>
-          Practice mode
-          <br />
           All money is simulated.
           <br />
           <button disabled={busy} className="inline" onClick={logout}>
