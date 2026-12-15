@@ -1,14 +1,14 @@
 import { useState, type FormEvent } from "react";
 import { motion } from "motion/react";
-import { auth, message } from "./api";
+import { auth, message, type Tokens } from "./api";
 import { Brand, Notice } from "./shared";
 
 export function Login({
   enter,
   expired,
 }: {
-  enter: (s: string) => void;
-  expired: boolean;
+  enter: (s: Tokens) => void;
+  expired: string;
 }) {
   const [signup, mode] = useState(false),
     [err, error] = useState(""),
@@ -28,7 +28,7 @@ export function Login({
         await auth.post("/auth/register", credentials);
         mode(false);
       }
-      enter((await auth.post("/auth/login", credentials)).data.accessToken);
+      enter((await auth.post("/auth/login", credentials)).data);
     } catch (ex) {
       error(message(ex));
     } finally {
@@ -87,7 +87,7 @@ export function Login({
           <h1>{signup ? "Create account" : "Sign in"}</h1>
           <p className="muted">
             {expired
-              ? "Your session expired. Please sign in again."
+              ? expired
               : signup
                 ? "Your INR wallet starts at ₹0.00."
                 : "Welcome back to Ledger Flow."}

@@ -52,7 +52,9 @@ class PaymentTest {
         owner = UUID.randomUUID();
         sender = create(owner);
         recipient = create(UUID.randomUUID());
-        var claims = JwtClaimsSet.builder().issuer("ledgerflow").subject(owner.toString())
+        UUID sid=UUID.randomUUID();
+        sql.update("insert into auth_sessions values (?,?,now()+interval '1 hour',null)",sid,owner);
+        var claims = JwtClaimsSet.builder().claim("sid",sid.toString()).issuer("ledgerflow").subject(owner.toString())
                 .expiresAt(java.time.Instant.now().plusSeconds(120)).build();
         token = "Bearer " + encoder.encode(JwtEncoderParameters.from(
                 JwsHeader.with(MacAlgorithm.HS256).build(), claims)).getTokenValue();

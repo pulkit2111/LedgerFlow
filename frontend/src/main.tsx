@@ -1,8 +1,8 @@
-import { useState, useMemo } from "react";
+import { useState, useRef } from "react";
 import { createRoot } from "react-dom/client";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { MotionConfig } from "motion/react";
-import { session } from "./api";
+import { session, type Tokens } from "./api";
 import { Http, client } from "./shared";
 import { Login } from "./Login";
 import { Dashboard } from "./Dashboard";
@@ -12,34 +12,39 @@ import "@fontsource/inter/600.css";
 import "./design.css";
 
 function App() {
-  const [token, setToken] = useState(""),
-    [expired, setExpired] = useState(false);
-  function logout() {
+  const [active, setActive] = useState<ReturnType<typeof session>>();
+  const [notice, setNotice] = useState("");
+  const leaving = useRef(false);
+  function clear(message: string) {
     client.clear();
-    setToken("");
-    setExpired(false);
+    setActive(undefined);
+    setNotice(message);
   }
-  const http = useMemo(
-    () =>
-      session(token, () => {
-        setToken((current) => (current === token ? "" : current));
-        setExpired(true);
-      }),
-    [token],
-  );
-  return token ? (
-    <Http.Provider value={http}>
+  async function logout() {
+    if (!active || leaving.current) return;
+    leaving.current = true;
+    try {
+      await active.signOut();
+      clear("");
+    } catch {
+      clear("Signed Out Locally. Server Revocation Could Not Be Confirmed.");
+    } finally {
+      leaving.current = false;
+    }
+  }
+  function enter(tokens: Tokens) {
+    client.clear();
+    setNotice("");
+    setActive(
+      session(tokens, () => clear("Your session ended. Please sign in again.")),
+    );
+  }
+  return active ? (
+    <Http.Provider value={active.http}>
       <Dashboard logout={logout} />
     </Http.Provider>
   ) : (
-    <Login
-      expired={expired}
-      enter={(t) => {
-        client.clear();
-        setToken(t);
-        setExpired(false);
-      }}
-    />
+    <Login expired={notice} enter={enter} />
   );
 }
 createRoot(document.getElementById("app")!).render(

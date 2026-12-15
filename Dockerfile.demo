@@ -1,0 +1,22 @@
+FROM node:24-bookworm-slim AS ui
+WORKDIR /ui
+COPY frontend/package*.json ./
+RUN npm ci --no-audit --no-fund
+COPY frontend/index.html frontend/tsconfig.json frontend/vite.config.ts ./
+COPY frontend/public ./public
+COPY frontend/src ./src
+RUN npm run build
+
+FROM maven:3.9-eclipse-temurin-21 AS build
+WORKDIR /build
+COPY backend/pom.xml .
+COPY backend/src/main ./src/main
+COPY --from=ui /ui/dist ./src/main/resources/static
+RUN mvn -B -ntp -DskipTests package
+
+FROM eclipse-temurin:21-jre-alpine
+WORKDIR /app
+COPY --from=build /build/target/*.jar /app/ledgerflow.jar
+ENV SPRING_PROFILES_ACTIVE=demo
+USER 10001:10001
+ENTRYPOINT ["java","-Xmx240m","-XX:ActiveProcessorCount=2","-Xss512k","-jar","/app/ledgerflow.jar"]

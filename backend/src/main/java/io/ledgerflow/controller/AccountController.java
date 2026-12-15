@@ -1,54 +1,66 @@
 package io.ledgerflow.controller;
 
+import io.ledgerflow.service.*;
+import io.ledgerflow.exception.ApiProblem;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.*;
-import java.time.Instant;
 import java.util.UUID;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
-import org.springframework.security.oauth2.jose.jws.MacAlgorithm;
-import org.springframework.security.oauth2.jwt.*;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.*;
-
-import io.ledgerflow.service.AccountService;
+import org.springframework.web.server.ResponseStatusException;
 
 @RestController
 @RequestMapping("/api/v1")
 public class AccountController {
     private final AccountService service;
-    private final JwtEncoder encoder;
+    private final SessionService sessions;
 
-    AccountController(AccountService service, JwtEncoder encoder) {
-        this.service = service;
-        this.encoder = encoder;
+    AccountController(AccountService service, SessionService sessions) {
+        this.service=service;
+        this.sessions=sessions;
     }
 
-    record Credentials(@Email @NotBlank @Size(max = 254) String email,
-                       @NotBlank @Size(min = 12, max = 128) String password) {}
-    record Token(String accessToken, String tokenType, int expiresIn) {}
+    record Credentials(@Email @NotBlank @Size(max=254) String email,
+                       @NotBlank @Size(min=12,max=128) String password) {
+        @Override public String toString() { return "Credentials[redacted]"; }
+    }
 
-    // Handle validation locally so rejected passwords never appear in MVC error logs.
-    @ExceptionHandler(org.springframework.web.bind.MethodArgumentNotValidException.class)
-    @ResponseStatus(HttpStatus.BAD_REQUEST)
-    void invalidCredentials() {}
+    record Refresh(@NotBlank @Pattern(regexp="[A-Za-z0-9_-]{43}") String refreshToken) {
+        @Override public String toString() { return "Refresh[redacted]"; }
+    }
 
     @PostMapping("/auth/register")
     @ResponseStatus(HttpStatus.CREATED)
     AccountService.Profile register(@Valid @RequestBody Credentials input) {
-        return service.register(input.email(), input.password());
+        sessions.limit("register",input.email());
+        var profile=service.register(input.email(),input.password());
+        sessions.audit(profile.id(),"REGISTER");
+        return profile;
     }
 
     @PostMapping("/auth/login")
-    Token login(@Valid @RequestBody Credentials input) {
-        UUID id = service.authenticate(input.email(), input.password());
-        Instant now = Instant.now();
-        int lifetime = 900;
-        var claims = JwtClaimsSet.builder().issuer("ledgerflow").subject(id.toString())
-                .issuedAt(now).expiresAt(now.plusSeconds(lifetime)).build();
-        var header = JwsHeader.with(MacAlgorithm.HS256).build();
-        return new Token(encoder.encode(JwtEncoderParameters.from(header, claims)).getTokenValue(),
-                "Bearer", lifetime);
+    SessionService.Tokens login(@Valid @RequestBody Credentials input) {
+        sessions.limit("login",input.email());
+        try {
+            return sessions.start(service.authenticate(input.email(),input.password()));
+        } catch (ResponseStatusException ex) {
+            if (ex.getStatusCode().value()!=401) throw ex;
+            sessions.audit(null,"LOGIN_FAILED");
+            throw new ApiProblem(HttpStatus.UNAUTHORIZED,"INVALID_CREDENTIALS","Check your email and password.");
+        }
     }
+
+    @PostMapping("/auth/refresh")
+    SessionService.Tokens refresh(@Valid @RequestBody Refresh input) {
+        return sessions.rotate(input.refreshToken()).orElseThrow(() ->
+                new ApiProblem(HttpStatus.UNAUTHORIZED,"SESSION_EXPIRED","Please sign in again."));
+    }
+
+    @PostMapping("/auth/logout")
+    @ResponseStatus(HttpStatus.NO_CONTENT)
+    void logout(@AuthenticationPrincipal Jwt jwt) { sessions.logout(jwt); }
 
     @GetMapping("/accounts/me")
     AccountService.Profile me(@AuthenticationPrincipal Jwt jwt) {

@@ -105,4 +105,48 @@ private ResultActions submit(String action, String name, String password)
             sql.execute("alter table wallets drop constraint simulate_failure");
         }
     }
+
+    private com.fasterxml.jackson.databind.JsonNode login(String name) throws Exception {
+        submit("register", name, "example-password").andExpect(status().isCreated());
+        return mapper.readTree(submit("login", name, "example-password")
+                .andExpect(status().isOk()).andReturn().getResponse().getContentAsString());
+    }
+
+    private ResultActions refresh(String token) throws Exception {
+        return api.perform(post("/api/v1/auth/refresh").contentType("application/json")
+                .content(mapper.writeValueAsString(java.util.Map.of("refreshToken",token))));
+    }
+
+    @Test void refreshRotationAndReplay() throws Exception {
+        var first=login("rotation");
+        String raw=first.get("refreshToken").asText();
+        var next=mapper.readTree(refresh(raw).andExpect(status().isOk())
+                .andReturn().getResponse().getContentAsString());
+        assertThat(next.get("refreshToken").asText()).isNotEqualTo(raw);
+        String bearer="Bearer "+next.get("accessToken").asText();
+        wallet(bearer);
+        refresh(raw).andExpect(status().isUnauthorized());
+        api.perform(get("/api/v1/accounts/me").header("Authorization",bearer))
+                .andExpect(status().isUnauthorized());
+        refresh(next.get("refreshToken").asText()).andExpect(status().isUnauthorized());
+    }
+
+    @Test void signOutRevokesOnlyCurrentSession() throws Exception {
+        var first=login("signout");
+        String second=mapper.readTree(submit("login","signout","example-password")
+                .andReturn().getResponse().getContentAsString()).get("accessToken").asText();
+        String bearer="Bearer "+first.get("accessToken").asText();
+        api.perform(post("/api/v1/auth/logout").header("Authorization",bearer)).andExpect(status().isNoContent());
+        api.perform(get("/api/v1/accounts/me").header("Authorization",bearer)).andExpect(status().isUnauthorized());
+        refresh(first.get("refreshToken").asText()).andExpect(status().isUnauthorized());
+        wallet("Bearer "+second);
+    }
+
+    @Test void throttleUsesNormalizedEmail() throws Exception {
+        for(int i=0;i<5;i++) submit("login","Unknown","bad-password-here")
+            .andExpect(status().isUnauthorized()).andExpect(jsonPath("$.code").value("INVALID_CREDENTIALS"));
+        submit("login","unknown","bad-password-here").andExpect(status().isTooManyRequests())
+            .andExpect(header().string("Retry-After","60"));
+        assertThat(sql.queryForObject("select count(*) from auth_events where event='AUTH_LIMITED'",Integer.class)).isPositive();
+    }
 }

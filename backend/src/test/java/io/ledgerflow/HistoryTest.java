@@ -56,7 +56,9 @@ class HistoryTest {
         UUID id=UUID.randomUUID(), wallet=UUID.randomUUID();
         sql.update("INSERT INTO accounts(id,email,password_hash) VALUES(?,?,'unused')",id,id+"@example.org");
         sql.update("INSERT INTO wallets(id,owner_id) VALUES(?,?)",wallet,id);
-        var claims=JwtClaimsSet.builder().issuer("ledgerflow").subject(id.toString())
+        UUID sid=UUID.randomUUID();
+        sql.update("insert into auth_sessions values (?,?,now()+interval '1 hour',null)",sid,id);
+        var claims=JwtClaimsSet.builder().claim("sid",sid.toString()).issuer("ledgerflow").subject(id.toString())
                 .expiresAt(Instant.now().plusSeconds(300)).build();
         var header=JwsHeader.with(MacAlgorithm.HS256).build();
         return new User(id,wallet,"Bearer "+encoder.encode(JwtEncoderParameters.from(header,claims)).getTokenValue());

@@ -39,21 +39,78 @@ export type Order = {
   amount: number;
 };
 export const baseURL = "/api/v1";
-export const auth = axios.create({ baseURL, timeout: 12000 });
-export function session(token: string, expire: () => void) {
-  const http = axios.create({
-    baseURL,
-    timeout: 12000,
-    headers: { Authorization: "Bearer " + token },
+export const auth = axios.create({ baseURL, timeout: 90000 });
+export type Tokens = {
+  accessToken: string;
+  refreshToken: string;
+  expiresIn: number;
+};
+export function session(initial: Tokens, expire: () => void) {
+  const http = axios.create({ baseURL, timeout: 15000 });
+  let current = initial;
+  let until = Date.now() + current.expiresIn * 1000;
+  let refreshing: Promise<void> | undefined;
+  let closed = false;
+
+  function invalidate() {
+    if (closed) return;
+    closed = true;
+    expire();
+  }
+  function renew() {
+    if (!refreshing) {
+      refreshing = auth
+        .post<Tokens>("/auth/refresh", { refreshToken: current.refreshToken })
+        .then(({ data }) => {
+          current = data;
+          until = Date.now() + data.expiresIn * 1000;
+        })
+        .catch((error) => {
+          invalidate();
+          throw error;
+        })
+        .finally(() => {
+          refreshing = undefined;
+        });
+    }
+    return refreshing;
+  }
+  http.interceptors.request.use(async (config) => {
+    if (closed) throw new Error("Session closed");
+    if (Date.now() >= until - Math.min(30000, current.expiresIn * 250))
+      await renew();
+    if (closed) throw new Error("Session closed");
+    config.headers.set("Authorization", "Bearer " + current.accessToken);
+    return config;
   });
   http.interceptors.response.use(
     (r) => r,
-    (e) => {
-      if (e.response?.status === 401) expire();
-      return Promise.reject(e);
+    async (error) => {
+      const config = error.config;
+      if (error.response?.status === 401 && !closed && config) {
+        if (config.renewed) {
+          invalidate();
+          throw error;
+        }
+        config.renewed = true;
+        if (
+          config.headers.get("Authorization") ===
+          "Bearer " + current.accessToken
+        )
+          await renew();
+        return http.request(config);
+      }
+      throw error;
     },
   );
-  return http;
+  async function signOut() {
+    try {
+      await http.post("/auth/logout");
+    } finally {
+      closed = true;
+    }
+  }
+  return { http, signOut };
 }
 export function message(error: unknown) {
   if (!axios.isAxiosError(error))

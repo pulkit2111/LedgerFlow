@@ -17,16 +17,19 @@ import org.springframework.web.server.ResponseStatusException;
 public class NotificationController {
     private final NotificationRepository notifications;
     private final boolean enabled;
+    private final boolean demo;
 
     public NotificationController(NotificationRepository notifications,Environment env) {
         this.notifications=notifications;
-        this.enabled=env.acceptsProfiles(Profiles.of("kafka"));
+        this.demo=env.acceptsProfiles(Profiles.of("demo & !kafka"));
+        this.enabled=demo || env.acceptsProfiles(Profiles.of("kafka"));
     }
 
     public record Inbox(boolean enabled,List<Notice> items) {}
 
     @GetMapping
     public Inbox inbox(@AuthenticationPrincipal Jwt jwt) {
+        if (demo) notifications.pending().forEach(notifications::deliver);
         return new Inbox(enabled,notifications.recent(UUID.fromString(jwt.getSubject())));
     }
 

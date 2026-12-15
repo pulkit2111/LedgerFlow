@@ -10,13 +10,15 @@ import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
 
-@RestControllerAdvice(assignableTypes = {PaymentController.class, HistoryController.class, RecipientController.class})
+@RestControllerAdvice
 public class ApiProblemHandler {
     public record ErrorBody(int status, String code, String message) {}
 
     @ExceptionHandler(ApiProblem.class)
     public ResponseEntity<ErrorBody> problem(ApiProblem ex) {
-        return ResponseEntity.status(ex.status).body(new ErrorBody(ex.status.value(),ex.code,ex.getMessage()));
+        var response=ResponseEntity.status(ex.status);
+        if (ex.status.value()==429) response.header("Retry-After","60");
+        return response.body(new ErrorBody(ex.status.value(),ex.code,ex.getMessage()));
     }
 
     @ExceptionHandler(PaymentDeclined.class)
@@ -29,5 +31,13 @@ public class ApiProblemHandler {
             MethodArgumentNotValidException.class})
     public ResponseEntity<ErrorBody> invalid() {
         return problem(ApiProblem.invalid("Check the required headers, parameters and request body"));
+    }
+
+    @ExceptionHandler(org.springframework.web.server.ResponseStatusException.class)
+    public ResponseEntity<ErrorBody> status(org.springframework.web.server.ResponseStatusException ex) {
+        int status=ex.getStatusCode().value();
+        return ResponseEntity.status(status).body(status==409
+            ? new ErrorBody(status,"CONFLICT","This request conflicts with an existing record.")
+            : new ErrorBody(status,"REQUEST_REJECTED","The request could not be completed."));
     }
 }
