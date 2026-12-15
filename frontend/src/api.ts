@@ -42,9 +42,36 @@ export const baseURL = "/api/v1";
 export const auth = axios.create({ baseURL, timeout: 90000 });
 export type Tokens = {
   accessToken: string;
-  refreshToken: string;
+  tab: string;
   expiresIn: number;
 };
+const slot = "ledgerflow.tab.v1";
+const browser = { "X-LedgerFlow": "browser" };
+export function savedTab() {
+  try {
+    const value = sessionStorage.getItem(slot);
+    return value && /^[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}$/.test(value) ? value : null;
+  } catch { return null; }
+}
+export function forget(tab: string) {
+  if (savedTab() === tab) sessionStorage.removeItem(slot);
+}
+export async function login(credentials: {email: string; password: FormDataEntryValue | null}) {
+  const {data} = await auth.post<Tokens>("/auth/login", credentials, {headers: browser});
+  if (!data.tab) throw new Error("Update the LedgerFlow API before signing in");
+  try { sessionStorage.setItem(slot, data.tab); } catch { /* in-memory session only */ }
+  return data;
+}
+export async function restore(tab: string): Promise<Tokens> {
+  async function rotate() {
+    const {data} = await auth.post<Tokens>("/auth/refresh", {}, {
+      headers: {...browser, "X-LF-Tab": tab}
+    });
+    if (data.tab !== tab) throw new Error("Unexpected session");
+    return data;
+  }
+  return navigator.locks ? await navigator.locks.request("lf-refresh-" + tab, rotate) : rotate();
+}
 export function session(initial: Tokens, expire: () => void) {
   const http = axios.create({ baseURL, timeout: 15000 });
   let current = initial;
@@ -55,18 +82,18 @@ export function session(initial: Tokens, expire: () => void) {
   function invalidate() {
     if (closed) return;
     closed = true;
+    forget(current.tab);
     expire();
   }
   function renew() {
     if (!refreshing) {
-      refreshing = auth
-        .post<Tokens>("/auth/refresh", { refreshToken: current.refreshToken })
-        .then(({ data }) => {
+      refreshing = restore(current.tab)
+        .then((data) => {
           current = data;
           until = Date.now() + data.expiresIn * 1000;
         })
         .catch((error) => {
-          invalidate();
+          if (error.response?.status === 401) invalidate();
           throw error;
         })
         .finally(() => {
@@ -105,8 +132,9 @@ export function session(initial: Tokens, expire: () => void) {
   );
   async function signOut() {
     try {
-      await http.post("/auth/logout");
+      await http.post("/auth/logout", {}, {headers: {...browser, "X-LF-Tab": current.tab}});
     } finally {
+      forget(current.tab);
       closed = true;
     }
   }

@@ -1,8 +1,8 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { createRoot } from "react-dom/client";
 import { QueryClientProvider } from "@tanstack/react-query";
 import { MotionConfig } from "motion/react";
-import { session, type Tokens } from "./api";
+import { session, savedTab, restore, forget, type Tokens } from "./api";
 import { Http, client } from "./shared";
 import { Login } from "./Login";
 import { Dashboard } from "./Dashboard";
@@ -39,6 +39,41 @@ function App() {
       session(tokens, () => clear("Your session ended. Please sign in again.")),
     );
   }
+  const [tab] = useState(savedTab);
+  const [status, setStatus] = useState(tab ? "loading" : "ready");
+  useEffect(() => {
+    if (!tab || status !== "loading") return;
+    let live = true;
+    restore(tab).then(tokens => {
+      if (!live) return;
+      enter(tokens);
+      setStatus("ready");
+    }).catch(error => {
+      if (!live) return;
+      if (error.response?.status === 401) {
+        forget(tab);
+        clear("Your session ended. Please sign in again.");
+        setStatus("ready");
+      } else {
+        setStatus("retry");
+      }
+    });
+    return () => { live = false; };
+  }, [tab, status]);
+  if (status !== "ready") return (
+    <main style={{minHeight:"100dvh", display:"grid", placeContent:"center", textAlign:"center"}}>
+      {status === "loading" ? <p role="status">Restoring your session…</p> : (
+        <section>
+          <p role="alert">Couldn’t reach your session.</p>
+          <button className="primary" onClick={() => setStatus("loading")}>Try again</button>
+          <button className="inline" onClick={() => {
+            if (tab) forget(tab);
+            setStatus("ready");
+          }}>Return to sign in</button>
+        </section>
+      )}
+    </main>
+  );
   return active ? (
     <Http.Provider value={active.http}>
       <Dashboard logout={logout} />

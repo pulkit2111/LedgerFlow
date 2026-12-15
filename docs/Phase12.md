@@ -4,7 +4,7 @@
 
 Each login returns accessToken, tokenType, expiresIn and refreshToken. The signed access token lasts 15 minutes. The random refresh token rotates after every use. The original session expires after eight hours regardless of activity. PostgreSQL holds keyed token digests, session status and expiry. A reused refresh token revokes its session. Protected API requests check session status in PostgreSQL, which adds a database lookup even on a Redis receipt cache hit.
 
-The React client keeps credentials in memory. It shares one refresh in flight among concurrent requests and retries a 401 once. Refreshing the page requires a fresh sign-in. Sign Out revokes this session on the server. It leaves other devices signed in. If the network fails, the local credentials are cleared and the UI indicates that revocation was unconfirmed. Closing a tab alone does not revoke server credentials.
+The React client keeps its access token in memory and a random tab identifier in sessionStorage. A Secure, HttpOnly, SameSite=Strict cookie scoped to the authentication endpoints carries the rotating refresh token. Reloading the same tab restores the dashboard within the existing eight-hour session. Browser requests use X-LedgerFlow: browser and refresh and logout include X-LF-Tab. Keep the browser and API on one HTTPS origin. Postman retains the original JSON token flow. Sign Out revokes this session on the server. It leaves other devices signed in. If the network fails, the local credentials are cleared and the UI indicates that revocation was unconfirmed. Closing a tab alone does not revoke server credentials.
 
 ## Postman exercise
 

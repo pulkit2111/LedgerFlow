@@ -33,7 +33,7 @@ public class ApiSecurity {
             res.setContentType("application/json");
             res.getWriter().write("{\"status\":401,\"code\":\"UNAUTHORIZED\",\"message\":\"Please sign in again.\"}");
         };
-        // Only explicitly supplied bearer tokens authorize requests. No cookie authentication.
+        // Protected API calls require bearer tokens. Browser refresh also requires a custom header and same-site cookie.
         return http.securityMatcher("/api/**")
             .csrf(csrf->csrf.disable())
             .sessionManagement(s->s.sessionCreationPolicy(SessionCreationPolicy.STATELESS))

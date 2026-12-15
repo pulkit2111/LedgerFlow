@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { motion } from "motion/react";
-import { auth, message, type Tokens } from "./api";
+import { auth, login, message, type Tokens } from "./api";
 import { Brand, Notice } from "./shared";
 
 export function Login({
@@ -28,7 +28,7 @@ export function Login({
         await auth.post("/auth/register", credentials);
         mode(false);
       }
-      enter((await auth.post("/auth/login", credentials)).data);
+      enter(await login(credentials));
     } catch (ex) {
       error(message(ex));
     } finally {
