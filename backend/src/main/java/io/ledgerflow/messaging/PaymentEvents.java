@@ -27,6 +27,7 @@ public class PaymentEvents {
     }
 
     @Bean
+    @Profile("!aiven") // The managed topic is provisioned in Aiven with its fixed partition count.
     NewTopic paymentTopic() {
         return TopicBuilder.name(TOPIC).partitions(1).replicas(1).build();
     }
@@ -36,7 +37,7 @@ public class PaymentEvents {
         for (UUID id : outbox.pending()) {
             try {
                 // Wait for the broker outside the financial transaction. Only send the UUID.
-                kafka.send(TOPIC,id.toString(),id.toString()).get(12,TimeUnit.SECONDS);
+                kafka.send(TOPIC,id.toString(),id.toString()).get(30,TimeUnit.SECONDS);
                 outbox.published(id);
             } catch (InterruptedException ex) {
                 Thread.currentThread().interrupt();

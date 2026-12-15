@@ -22,7 +22,7 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 @SpringBootTest
 @AutoConfigureMockMvc
 @org.springframework.test.annotation.DirtiesContext
-@ActiveProfiles("kafka")
+@ActiveProfiles({"demo","kafka"})
 @org.springframework.kafka.test.context.EmbeddedKafka(kraft=true,partitions=1,topics="ledgerflow.payments.v1",bootstrapServersProperty="spring.kafka.bootstrap-servers")
 class NotificationTest {
     static final EmbeddedPostgres db;
@@ -100,6 +100,7 @@ class NotificationTest {
             assertThat(data(read(a,path)).path("items").size()).isEqualTo(2);
             var inbox=data(read(b,path));
             assertThat(inbox.path("enabled").asBoolean()).isTrue();
+            assertThat(inbox.path("delivery").asText()).isEqualTo("kafka");
             assertThat(inbox.path("items").size()).isEqualTo(1);
             assertThat(inbox.at("/items/0/transactionId").asText()).isEqualTo(id);
             assertThat(inbox.at("/items/0/direction").asText()).isEqualTo("CREDIT");

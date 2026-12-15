@@ -16,7 +16,7 @@ class ReceiptEntriesTest {
     final HistoryService history = mock(HistoryService.class);
     final JedisPooled redis = mock(JedisPooled.class);
     final ObjectMapper json = new ObjectMapper();
-    final ReceiptEntriesService service = new ReceiptEntriesService(history, json, Optional.of(redis), 30);
+    final ReceiptEntriesService service = new ReceiptEntriesService(history, json, Optional.of(redis), 30, "lf:v1:");
     final List<Entry> rows = List.of(new Entry("DEBIT","a",100,"INR"),new Entry("CREDIT","b",100,"INR"));
     final String key = "lf:v1:entries:" + owner + ":" + id;
     { when(redis.eval(anyString(),anyList(),anyList())).thenReturn(0L); }
@@ -35,6 +35,17 @@ class ReceiptEntriesTest {
         when(history.entries(owner,id)).thenReturn(rows);
         assertThat(service.read(owner,id).cache()).isEqualTo("MISS");
         verify(redis).setex(key,300L,json.writeValueAsString(rows));
+    }
+
+    @Test void hostedCacheAndLimitAreBothNamespaced() throws Exception {
+        String prefix = "ledgerflow:demo:v1:";
+        var hosted = new ReceiptEntriesService(history, json, Optional.of(redis), 30, prefix);
+        when(history.entries(owner,id)).thenReturn(rows);
+        assertThat(hosted.read(owner,id).cache()).isEqualTo("MISS");
+        verify(redis).eval(anyString(), eq(List.of(prefix + "limit:entries:" + owner)), eq(List.of("30")));
+        String cacheKey = prefix + "entries:" + owner + ":" + id;
+        verify(redis).get(cacheKey);
+        verify(redis).setex(cacheKey,300L,json.writeValueAsString(rows));
     }
 
     @Test void outageFallsBackToPostgres() {

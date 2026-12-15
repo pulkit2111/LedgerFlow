@@ -16,7 +16,7 @@ import redis.clients.jedis.exceptions.JedisException;
 @Service
 public class ReceiptEntriesService {
     @Configuration(proxyBeanMethods = false)
-    @Profile("redis")
+    @Profile("redis & !upstash")
     static class LocalRedis {
         @Bean(destroyMethod = "close")
         JedisPooled receiptRedis(@Value("${ledgerflow.redis.host:127.0.0.1}") String host,
@@ -40,13 +40,16 @@ public class ReceiptEntriesService {
     private final ObjectMapper json;
     private final Optional<JedisPooled> client;
     private final int limit;
+    private final String prefix;
 
     public ReceiptEntriesService(HistoryService history, ObjectMapper json, Optional<JedisPooled> client,
-                                 @Value("${ledgerflow.entries.limit:30}") int limit) {
+                                 @Value("${ledgerflow.entries.limit:30}") int limit,
+                                 @Value("${ledgerflow.redis.prefix:lf:v1:}") String prefix) {
         this.history = history;
         this.json = json;
         this.client = client;
         this.limit = limit;
+        this.prefix = prefix;
     }
 
     public record Result(List<Entry> entries, String cache, long retryAfter) {}
@@ -55,9 +58,9 @@ public class ReceiptEntriesService {
         if (client.isEmpty()) return bypass(owner, id);
         var redis = client.get();
         // Both identifiers are essential. Only the scoped PostgreSQL lookup can fill a key.
-        String key = "lf:v1:entries:" + owner + ":" + id;
+        String key = prefix + "entries:" + owner + ":" + id;
         try {
-            long retry = (Long) redis.eval(LIMIT, List.of("lf:v1:limit:entries:" + owner),
+            long retry = (Long) redis.eval(LIMIT, List.of(prefix + "limit:entries:" + owner),
                     List.of(Integer.toString(limit)));
             if (retry > 0) return new Result(List.of(), "LIMITED", retry);
             String cached = redis.get(key);

@@ -25,12 +25,13 @@ public class NotificationController {
         this.enabled=demo || env.acceptsProfiles(Profiles.of("kafka"));
     }
 
-    public record Inbox(boolean enabled,List<Notice> items) {}
+    public record Inbox(boolean enabled,String delivery,List<Notice> items) {}
 
     @GetMapping
     public Inbox inbox(@AuthenticationPrincipal Jwt jwt) {
         if (demo) notifications.pending().forEach(notifications::deliver);
-        return new Inbox(enabled,notifications.recent(UUID.fromString(jwt.getSubject())));
+        String delivery = demo ? "database" : enabled ? "kafka" : "paused";
+        return new Inbox(enabled,delivery,notifications.recent(UUID.fromString(jwt.getSubject())));
     }
 
     @PatchMapping("/{transactionId}/read")

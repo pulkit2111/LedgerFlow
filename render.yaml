@@ -1,0 +1,17 @@
+# Create the ledgerflow-cloud environment group in the target workspace first.
+services:
+  - type: web
+    name: ledgerflow
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./Dockerfile.demo
+    dockerContext: .
+    autoDeployTrigger: "off"
+    healthCheckPath: /
+    envVars:
+      - fromGroup: ledgerflow-cloud
+      - key: SPRING_PROFILES_ACTIVE
+        value: "demo,kafka,aiven,upstash"
+      - key: JWT_SECRET
+        generateValue: true
