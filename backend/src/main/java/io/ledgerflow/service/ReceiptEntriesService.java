@@ -19,8 +19,9 @@ public class ReceiptEntriesService {
     @Profile("redis")
     static class LocalRedis {
         @Bean(destroyMethod = "close")
-        JedisPooled receiptRedis(@Value("${ledgerflow.redis.port:6379}") int port) {
-            return new JedisPooled(new HostAndPort("127.0.0.1", port),
+        JedisPooled receiptRedis(@Value("${ledgerflow.redis.host:127.0.0.1}") String host,
+                                 @Value("${ledgerflow.redis.port:6379}") int port) {
+            return new JedisPooled(new HostAndPort(host, port),
                     DefaultJedisClientConfig.builder().connectionTimeoutMillis(250)
                             .socketTimeoutMillis(300).build());
         }

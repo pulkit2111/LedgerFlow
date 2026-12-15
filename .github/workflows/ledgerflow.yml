@@ -1,0 +1,52 @@
+name: LedgerFlow verification
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ledgerflow-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  verify:
+    # Keep private repositories off metered hosted runners.
+    if: github.event.repository.private == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    env:
+      COMPOSE_PROJECT_NAME: lf-ci
+      COMPOSE_FILE: compose.full.yaml
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '21'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Backend integration tests
+        run: mvn -B -ntp -f backend/pom.xml clean verify
+      - name: Frontend tests and build
+        working-directory: frontend
+        run: |
+          npm ci --no-audit --no-fund
+          node --test tests/amountWords.test.mjs
+          npm run build
+      - name: Start an isolated test deployment
+        run: |
+          node scripts/init-env.mjs
+          docker compose config --quiet
+          docker compose up --build --wait --wait-timeout 300
+      - name: Test the seven running services
+        run: node scripts/smoke.mjs --simulate
+      - name: Show service status on failure
+        if: failure() && hashFiles('.env') != ''
+        run: docker compose ps --all
+      - name: Remove the disposable CI deployment
+        if: always() && hashFiles('.env') != ''
+        run: docker compose down --volumes --remove-orphans

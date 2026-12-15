@@ -1,0 +1,68 @@
+# Keep the default project name so the original PostgreSQL volume stays attached.
+services:
+  postgres:
+    extends: {file: compose.yaml, service: postgres}
+  kafka:
+    extends: {file: compose.kafka.yaml, service: kafka}
+    environment:
+      KAFKA_LISTENERS: PLAINTEXT://0.0.0.0:9092,INTERNAL://0.0.0.0:29092,CONTROLLER://127.0.0.1:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://127.0.0.1:9092,INTERNAL://kafka:29092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: CONTROLLER:PLAINTEXT,PLAINTEXT:PLAINTEXT,INTERNAL:PLAINTEXT
+      KAFKA_INTER_BROKER_LISTENER_NAME: INTERNAL
+  redis:
+    extends: {file: compose.redis.yaml, service: redis}
+  backend:
+    build: ./backend
+    environment:
+      SPRING_PROFILES_ACTIVE: kafka,redis,monitoring
+      SERVER_ADDRESS: 0.0.0.0
+      MANAGEMENT_SERVER_ADDRESS: 0.0.0.0
+      DB_URL: jdbc:postgresql://postgres:5432/ledgerflow
+      DB_USER: ledgerflow
+      DB_PASSWORD: ${DB_PASSWORD:?Use your existing .env or run the first-time setup}
+      JWT_SECRET: ${JWT_SECRET:?Use your existing .env or run the first-time setup}
+      SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:29092
+      LEDGERFLOW_REDIS_HOST: redis
+    depends_on:
+      postgres: {condition: service_healthy}
+      kafka: {condition: service_healthy}
+      redis: {condition: service_healthy}
+    ports:
+      - "127.0.0.1:8080:8080"
+      - "127.0.0.1:9091:9091"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9091/actuator/health"]
+      interval: 5s
+      timeout: 4s
+      retries: 20
+      start_period: 40s
+  frontend:
+    build: ./frontend
+    depends_on:
+      backend: {condition: service_healthy}
+    ports:
+      - "127.0.0.1:5173:8080"
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
+      interval: 5s
+      retries: 12
+  prometheus:
+    extends: {file: compose.monitoring.yaml, service: prometheus}
+    volumes:
+      - ./monitoring/prometheus.full.yml:/etc/prometheus/prometheus.yml:ro
+    depends_on:
+      backend: {condition: service_healthy}
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:9090/-/ready"]
+      interval: 5s
+      retries: 20
+  grafana:
+    extends: {file: compose.monitoring.yaml, service: grafana}
+    healthcheck:
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://127.0.0.1:3000/api/health"]
+      interval: 5s
+      retries: 24
+volumes:
+  data:
+  broker:
+  metrics:
